@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  component:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out this component
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: component
+
+      - name: Check out the integration tree
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: arlirad/astia
+          path: astia
+          submodules: false
+
+      - name: Expose the pinned LLVM tools
+        run: echo "/usr/lib/llvm-18/bin" >> "$GITHUB_PATH"
+
+      - name: Initialize the other components
+        run: astia/toolchain/init-submodules.sh
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            binutils clang-18 cmake cpio e2fsprogs g++-aarch64-linux-gnu gcc-aarch64-linux-gnu gzip lld-18 llvm-18 mtools ninja-build python3 qemu-system-x86 xorriso zstd
+
+      - name: Configure
+        run: |
+          cmake -S astia -B build -G Ninja \
+            -DARCH=x86_64 -DPLATFORM=virt -DBOOT=virt \
+            -DASTIA_BUILD_TESTS=ON -DASTIA_CROSS_USERSPACE=ON -DASTIA_ENABLE_EXTERNAL_TESTS=ON -DASTIA_ENABLE_MANUAL_TESTS=OFF \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_COMPILER=clang-18 \
+            -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld
+
+      - name: Build the kernel and boot initrd
+        run: cmake --build build --parallel 4 --target astiakrn_runtime astia_boot_initrd
+
+      - name: Build the cross libc sysroot
+        run: ctest --test-dir build -R '^astia_libc_cross$' --output-on-failure
+
+      - name: Test ukify in QEMU
+        env:
+          ASTIA_ROOT: ${{ github.workspace }}/astia
+          ASTIA_KERNEL: ${{ github.workspace }}/build/kernel/src/astiakrn_runtime
+          ASTIA_INITRD: ${{ github.workspace }}/build/kernel/tests/fixtures/boot_initrd.cpio
+          ASTIA_SYSROOT: ${{ github.workspace }}/build/cross-libc/sysroot
+          ASTIA_CRT0: ${{ github.workspace }}/build/cross-libc/image/crt0.o
+          UKIFY_TEST_BUILD: ${{ github.workspace }}/build/ukify-test
+        run: sh component/tests/run.sh
