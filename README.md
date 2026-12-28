@@ -14,12 +14,14 @@ existing image replaces the payload sections instead of duplicating them.
 kernel: /boot/astiakrn
 initrd: /boot/initrd.cpio.zst
 args:
-  - console=ttyS0
+  - --console-mirror=on
 output: /boot/efi/EFI/astia/astia.efi
 ```
 
 `kernel` is required and must be absolute. `initrd`, `args` (a block list) and
-`output` are optional. The config uses the same line-oriented subset as the
+`output` are optional. Kernel arguments are Astia boot options (for example
+`--init /sbin/init` and `--console-mirror=on|off`), not Linux kernel
+parameters. The config uses the same line-oriented subset as the
 daemond unit files: flat `key: value` entries, `#` comments, quoted scalars and
 indented `- item` block lists. The default output path is
 `/boot/efi/EFI/astia/astia.efi`.
