@@ -287,14 +287,14 @@ static int ukify_ready(void) {
 
     static const char kernel[]  = "SYNTHETIC-KERNEL-IMAGE";
     static const char initrd[]  = "SYNTHETIC-INITRD-IMAGE";
-    static const char cmdline[] = "console=ttyS0 quiet";
+    static const char cmdline[] = "--console-mirror=on --init /sbin/init";
 
     const char* config = "# ukify smoke\n"
                          "kernel: /tmp/ukify/kernel.elf\n"
                          "initrd: /tmp/ukify/initrd.cpio\n"
                          "args:\n"
-                         "  - console=ttyS0\n"
-                         "  - quiet\n"
+                         "  - --console-mirror=on\n"
+                         "  - --init /sbin/init\n"
                          "output: /tmp/ukify/astia.efi\n";
 
     const char* bad_config = "kernel: /tmp/ukify/kernel.elf\n"
